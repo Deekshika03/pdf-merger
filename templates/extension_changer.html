@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>File Converter</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lucide-static@0.294.0/font/lucide.min.css">
+    <style>
+        .ext-columns {
+            display: grid;
+            grid-template-columns: 1fr auto 1fr;
+            gap: 16px;
+            align-items: start;
+            margin-bottom: 24px;
+        }
+        .ext-column {
+            background: #fafafa;
+            border: 1px solid #e5e5e5;
+            border-radius: 8px;
+            padding: 16px;
+        }
+        .ext-column h3 {
+            font-size: 0.75rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: #999;
+            margin-bottom: 14px;
+        }
+        .ext-category { margin-bottom: 14px; }
+        .ext-category-title {
+            font-size: 0.7rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: #888;
+            margin-bottom: 6px;
+        }
+        .ext-grid { display: flex; flex-wrap: wrap; gap: 5px; }
+        .ext-badge {
+            padding: 4px 9px;
+            border-radius: 5px;
+            border: 1px solid #e5e5e5;
+            background: #fff;
+            cursor: pointer;
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: #555;
+            transition: border-color 0.15s, color 0.15s;
+            user-select: none;
+        }
+        .ext-badge:hover { border-color: #1a1a1a; color: #1a1a1a; }
+        .ext-badge.selected { background: #1a1a1a; border-color: #1a1a1a; color: #fff; }
+        .ext-badge.disabled { opacity: 0.3; cursor: not-allowed; pointer-events: none; }
+        .arrow-col {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding-top: 48px;
+            gap: 6px;
+        }
+        .arrow-icon { font-size: 1.2rem; color: #999; }
+        .selected-display { font-size: 0.75rem; color: #999; text-align: center; }
+        .selected-ext { font-weight: 700; color: #1a1a1a; font-size: 0.875rem; }
+        .upload-section {
+            background: #fafafa;
+            border: 1px solid #e5e5e5;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        @media (max-width: 600px) {
+            .ext-columns { grid-template-columns: 1fr; }
+            .arrow-col { padding-top: 0; flex-direction: row; justify-content: center; }
+        }
+    </style>
+</head>
+<body>
+    <div class="wave-bg">
+        <svg viewBox="0 0 1440 320" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+                <linearGradient id="wg1" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#c1440e" stop-opacity="0.12"/>
+                    <stop offset="100%" stop-color="#e07b39" stop-opacity="0.08"/>
+                </linearGradient>
+                <linearGradient id="wg2" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#d4845a" stop-opacity="0.1"/>
+                    <stop offset="100%" stop-color="#c1440e" stop-opacity="0.07"/>
+                </linearGradient>
+                <linearGradient id="wg3" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#e8b48a" stop-opacity="0.08"/>
+                    <stop offset="100%" stop-color="#d4845a" stop-opacity="0.05"/>
+                </linearGradient>
+            </defs>
+            <path d="M0,160 C240,240 480,80 720,160 C960,240 1200,80 1440,160 L1440,320 L0,320 Z" fill="url(#wg1)"/>
+            <path d="M0,200 C360,120 720,260 1080,190 C1260,155 1380,210 1440,200 L1440,320 L0,320 Z" fill="url(#wg2)"/>
+            <path d="M0,240 C480,180 960,280 1440,220 L1440,320 L0,320 Z" fill="url(#wg3)"/>
+        </svg>
+    </div>
+
+    <nav class="sidebar">
+        <div class="sidebar-brand">Tools</div>
+        <div class="sidebar-items">
+            <a href="/" class="sidebar-item">
+                <i class="lucide lucide-file-plus"></i>
+                <span>PDF Merger</span>
+            </a>
+            <a href="/compressor" class="sidebar-item">
+                <i class="lucide lucide-archive"></i>
+                <span>Compressor</span>
+            </a>
+            <a href="/extension-changer" class="sidebar-item active">
+                <i class="lucide lucide-file-type"></i>
+                <span>Converter</span>
+            </a>
+            <a href="/pages-to-pdf" class="sidebar-item">
+                <i class="lucide lucide-file-text"></i>
+                <span>Pages → PDF</span>
+            </a>
+            <a href="/key-to-ppt" class="sidebar-item">
+                <i class="lucide lucide-presentation"></i>
+                <span>Key → PPT</span>
+            </a>
+            <a href="/watermark" class="sidebar-item">
+                <i class="lucide lucide-droplets"></i>
+                <span>Watermark</span>
+            </a>
+        </div>
+    </nav>
+
+    <div class="main-content">
+        <div class="container">
+            <div class="header">
+                <h1>File Converter</h1>
+                <p>Select input format → select output format → upload & convert</p>
+            </div>
+
+            <div class="content">
+                <div class="ext-columns">
+                    <!-- FROM column -->
+                    <div class="ext-column">
+                        <h3>① From</h3>
+                        <div class="ext-category">
+                            <div class="ext-category-title">Documents</div>
+                            <div class="ext-grid">
+                                <div class="ext-badge" onclick="selectFrom(this,'pdf')">.PDF</div>
+                                <div class="ext-badge" onclick="selectFrom(this,'docx')">.DOCX</div>
+                                <div class="ext-badge" onclick="selectFrom(this,'doc')">.DOC</div>
+                                <div class="ext-badge" onclick="selectFrom(this,'rtf')">.RTF</div>
+                                <div class="ext-badge" onclick="selectFrom(this,'txt')">.TXT</div>
+                                <div class="ext-badge" onclick="selectFrom(this,'odt')">.ODT</div>
+                                <div class="ext-badge" onclick="selectFrom(this,'md')">.MD</div>
+                                <div class="ext-badge" onclick="selectFrom(this,'tex')">.TEX</div>
+                                <div class="ext-badge" onclick="selectFrom(this,'epub')">.EPUB</div>
+                                <div class="ext-badge" onclick="selectFrom(this,'html')">.HTML</div>
+                                <div class="ext-badge" onclick="selectFrom(this,'htm')">.HTM</div>
+                            </div>
+                        </div>
+                        <div class="ext-category">
+                            <div class="ext-category-title">Spreadsheet & Data</div>
+                            <div class="ext-grid">
+                                <div class="ext-badge" onclick="selectFrom(this,'xlsx')">.XLSX</div>
+                                <div class="ext-badge" onclick="selectFrom(this,'xls')">.XLS</div>
+                                <div class="ext-badge" onclick="selectFrom(this,'csv')">.CSV</div>
+                                <div class="ext-badge" onclick="selectFrom(this,'tsv')">.TSV</div>
+                                <div class="ext-badge" onclick="selectFrom(this,'json')">.JSON</div>
+                                <div class="ext-badge" onclick="selectFrom(this,'ods')">.ODS</div>
+                            </div>
+                        </div>
+                        <div class="ext-category">
+                            <div class="ext-category-title">Presentation</div>
+                            <div class="ext-grid">
+                                <div class="ext-badge" onclick="selectFrom(this,'pptx')">.PPTX</div>
+                                <div class="ext-badge" onclick="selectFrom(this,'ppt')">.PPT</div>
+                            </div>
+                        </div>
+                        <div class="ext-category">
+                            <div class="ext-category-title">Images</div>
+                            <div class="ext-grid">
+                                <div class="ext-badge" onclick="selectFrom(this,'jpg')">.JPG</div>
+                                <div class="ext-badge" onclick="selectFrom(this,'jpeg')">.JPEG</div>
+                                <div class="ext-badge" onclick="selectFrom(this,'png')">.PNG</div>
+                                <div class="ext-badge" onclick="selectFrom(this,'bmp')">.BMP</div>
+                                <div class="ext-badge" onclick="selectFrom(this,'tiff')">.TIFF</div>
+                                <div class="ext-badge" onclick="selectFrom(this,'tif')">.TIF</div>
+                                <div class="ext-badge" onclick="selectFrom(this,'webp')">.WEBP</div>
+                                <div class="ext-badge" onclick="selectFrom(this,'gif')">.GIF</div>
+                                <div class="ext-badge" onclick="selectFrom(this,'tga')">.TGA</div>
+                                <div class="ext-badge" onclick="selectFrom(this,'ico')">.ICO</div>
+                            </div>
+                        </div>
+                        <div class="ext-category">
+                            <div class="ext-category-title">Vector / Other</div>
+                            <div class="ext-grid">
+                                <div class="ext-badge" onclick="selectFrom(this,'svg')">.SVG</div>
+                                <div class="ext-badge" onclick="selectFrom(this,'ps')">.PS</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Arrow -->
+                    <div class="arrow-col">
+                        <div class="arrow-icon">→</div>
+                        <div class="selected-display" id="conversionLabel">
+                            <div style="color:#bbb;font-size:0.7rem;">select both</div>
+                        </div>
+                    </div>
+
+                    <!-- TO column -->
+                    <div class="ext-column">
+                        <h3>② To</h3>
+                        <div id="toColumn">
+                            <div style="color:#bbb; font-size:0.85rem; text-align:center; padding:20px 0;">
+                                Select an input format first
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Upload -->
+                <div class="upload-section" id="uploadSection" style="display:none;">
+                    <div style="font-weight:600; font-size:0.875rem; margin-bottom:12px; color:#444;">
+                        ③ Upload your <span id="uploadLabel" style="color:#1a1a1a;"></span> file
+                    </div>
+                    <div class="upload-area" id="uploadArea" style="margin:0; padding:24px;">
+                        <div class="upload-icon" style="font-size:1.6rem;">📂</div>
+                        <div class="upload-text" style="font-size:0.9rem;">Drag & drop or click to select</div>
+                        <input type="file" id="fileInput" style="display:none;">
+                        <button class="btn" style="margin-top:12px;" onclick="document.getElementById('fileInput').click()">Select File</button>
+                    </div>
+                    <div id="fileDisplay" style="display:none;" class="file-item" style="margin-top:12px;"></div>
+                </div>
+
+                <!-- Convert -->
+                <div style="text-align:center;" id="convertSection" style="display:none;">
+                    <button class="btn" id="convertBtn" onclick="convertFile()" disabled>Convert File</button>
+                </div>
+
+                <div id="result" style="margin-top:16px;"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const CONVERT_MAP = {
+            pdf:  { 'Documents': ['docx','txt','html','epub'], 'Images': ['jpg','png'] },
+            docx: { 'Documents': ['pdf','txt','html','rtf','odt','epub','md'] },
+            doc:  { 'Documents': ['pdf','txt','html','rtf','odt','epub','md'] },
+            rtf:  { 'Documents': ['pdf','docx','txt','html','odt'] },
+            txt:  { 'Documents': ['pdf','docx','html','md','rtf'] },
+            odt:  { 'Documents': ['pdf','docx','txt','html','rtf'] },
+            md:   { 'Documents': ['pdf','docx','html','txt','rtf'] },
+            tex:  { 'Documents': ['pdf','docx','html','txt'] },
+            xlsx: { 'Spreadsheet': ['csv','tsv','json','html','ods'] },
+            xls:  { 'Spreadsheet': ['csv','tsv','json','html'] },
+            csv:  { 'Spreadsheet': ['xlsx','json','tsv','html'] },
+            tsv:  { 'Spreadsheet': ['csv','xlsx','json'] },
+            json: { 'Spreadsheet': ['csv','xlsx','html'] },
+            ods:  { 'Spreadsheet': ['xlsx','csv','html'] },
+            pptx: { 'Documents': ['pdf','html','txt'] },
+            ppt:  { 'Documents': ['pdf','html','txt'] },
+            jpg:  { 'Images': ['png','pdf','bmp','tiff','webp','gif','ico'] },
+            jpeg: { 'Images': ['png','pdf','bmp','tiff','webp','gif','ico'] },
+            png:  { 'Images': ['jpg','pdf','bmp','tiff','webp','gif','ico'] },
+            bmp:  { 'Images': ['jpg','png','pdf','tiff','webp'] },
+            tiff: { 'Images': ['jpg','png','pdf','bmp','webp'] },
+            tif:  { 'Images': ['jpg','png','pdf','bmp','webp'] },
+            webp: { 'Images': ['jpg','png','pdf','bmp'] },
+            gif:  { 'Images': ['jpg','png','pdf','webp'] },
+            tga:  { 'Images': ['jpg','png','pdf','bmp'] },
+            ico:  { 'Images': ['jpg','png','bmp'] },
+            svg:  { 'Vector': ['png','jpg','pdf'] },
+            epub: { 'Documents': ['pdf','docx','txt','html'] },
+            html: { 'Documents': ['pdf','docx','txt','md'] },
+            htm:  { 'Documents': ['pdf','docx','txt','md'] },
+            ps:   { 'Fixed Layout': ['pdf'] },
+        };
+
+        let fromExt = null, toExt = null, selectedFile = null, convertedFileName = null;
+
+        const fileInput = document.getElementById('fileInput');
+        const uploadArea = document.getElementById('uploadArea');
+
+        fileInput.addEventListener('change', e => { if (e.target.files[0]) { selectedFile = e.target.files[0]; showFileDisplay(); } });
+        uploadArea.addEventListener('dragover',  e => { e.preventDefault(); uploadArea.classList.add('dragover'); });
+        uploadArea.addEventListener('dragleave', e => { e.preventDefault(); uploadArea.classList.remove('dragover'); });
+        uploadArea.addEventListener('drop', e => {
+            e.preventDefault(); uploadArea.classList.remove('dragover');
+            if (e.dataTransfer.files[0]) { selectedFile = e.dataTransfer.files[0]; showFileDisplay(); }
+        });
+
+        function selectFrom(el, ext) {
+            document.querySelectorAll('.ext-badge').forEach(b => b.classList.remove('selected'));
+            el.classList.add('selected');
+            fromExt = ext; toExt = null; selectedFile = null;
+            document.getElementById('fileDisplay').style.display = 'none';
+            document.getElementById('uploadSection').style.display = 'none';
+            document.getElementById('convertSection').style.display = 'none';
+            document.getElementById('result').innerHTML = '';
+            document.getElementById('convertBtn').disabled = true;
+            updateLabel();
+
+            const categories = CONVERT_MAP[ext];
+            if (!categories) { document.getElementById('toColumn').innerHTML = '<div style="color:#bbb;font-size:0.85rem;text-align:center;padding:20px 0;">No conversions available</div>'; return; }
+
+            let html = '';
+            for (const [cat, fmts] of Object.entries(categories)) {
+                html += `<div class="ext-category"><div class="ext-category-title">${cat}</div><div class="ext-grid">`;
+                html += fmts.map(f => `<div class="ext-badge" onclick="selectTo(this,'${f}')">.${f.toUpperCase()}</div>`).join('');
+                html += '</div></div>';
+            }
+            document.getElementById('toColumn').innerHTML = html;
+        }
+
+        function selectTo(el, ext) {
+            document.querySelectorAll('#toColumn .ext-badge').forEach(b => b.classList.remove('selected'));
+            el.classList.add('selected');
+            toExt = ext; selectedFile = null;
+            document.getElementById('fileDisplay').style.display = 'none';
+            document.getElementById('result').innerHTML = '';
+            document.getElementById('convertBtn').disabled = true;
+            updateLabel();
+            document.getElementById('uploadLabel').textContent = `.${fromExt.toUpperCase()} file`;
+            fileInput.accept = `.${fromExt}`;
+            document.getElementById('uploadSection').style.display = 'block';
+            document.getElementById('convertSection').style.display = 'block';
+        }
+
+        function showFileDisplay() {
+            const display = document.getElementById('fileDisplay');
+            display.style.display = 'flex';
+            display.innerHTML = `<div class="file-icon">📄</div><div class="file-name">${selectedFile.name}</div><div class="file-size">${(selectedFile.size / 1024).toFixed(1)} KB</div>`;
+            document.getElementById('convertBtn').disabled = false;
+            document.getElementById('result').innerHTML = '';
+        }
+
+        function updateLabel() {
+            const label = document.getElementById('conversionLabel');
+            if (fromExt && toExt) {
+                label.innerHTML = `<span class="selected-ext">.${fromExt.toUpperCase()}</span><br><span style="color:#bbb;font-size:0.7rem;">to</span><br><span class="selected-ext">.${toExt.toUpperCase()}</span>`;
+            } else if (fromExt) {
+                label.innerHTML = `<span class="selected-ext">.${fromExt.toUpperCase()}</span><br><span style="color:#bbb;font-size:0.7rem;">→ ?</span>`;
+            } else {
+                label.innerHTML = `<div style="color:#bbb;font-size:0.7rem;">select both</div>`;
+            }
+        }
+
+        function convertFile() {
+            if (!selectedFile || !fromExt || !toExt) return;
+            const resultDiv = document.getElementById('result');
+            resultDiv.className = '';
+            resultDiv.innerHTML = '<div class="loading"></div>Converting...';
+            document.getElementById('convertBtn').disabled = true;
+
+            const formData = new FormData();
+            formData.append('file', selectedFile);
+            formData.append('target_format', toExt);
+
+            fetch('/convert', { method: 'POST', body: formData })
+                .then(r => r.json())
+                .then(data => {
+                    document.getElementById('convertBtn').disabled = false;
+                    if (data.status === 'success') {
+                        convertedFileName = data.filename;
+                        resultDiv.className = 'result success';
+                        resultDiv.innerHTML = `<div style="margin-bottom:12px;">✅ ${data.message}</div><button class="btn" onclick="downloadFile()">Download .${toExt.toUpperCase()}</button>`;
+                    } else {
+                        resultDiv.className = 'result error';
+                        resultDiv.innerHTML = `❌ ${data.message}`;
+                    }
+                })
+                .catch(err => {
+                    document.getElementById('convertBtn').disabled = false;
+                    resultDiv.className = 'result error';
+                    resultDiv.innerHTML = `❌ ${err.message}`;
+                });
+        }
+
+        function downloadFile() {
+            if (!convertedFileName) return;
+            const a = document.createElement('a');
+            a.href = `/download/${convertedFileName}`;
+            a.download = convertedFileName;
+            document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        }
+    </script>
+</body>
+</html>

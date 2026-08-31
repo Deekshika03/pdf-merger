@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Word to PDF</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lucide-static@0.294.0/font/lucide.min.css">
+</head>
+<body>
+    <div class="wave-bg">
+        <svg viewBox="0 0 1440 320" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+                <linearGradient id="wg1" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#c1440e" stop-opacity="0.12"/>
+                    <stop offset="100%" stop-color="#e07b39" stop-opacity="0.08"/>
+                </linearGradient>
+                <linearGradient id="wg2" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#d4845a" stop-opacity="0.1"/>
+                    <stop offset="100%" stop-color="#c1440e" stop-opacity="0.07"/>
+                </linearGradient>
+                <linearGradient id="wg3" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#e8b48a" stop-opacity="0.08"/>
+                    <stop offset="100%" stop-color="#d4845a" stop-opacity="0.05"/>
+                </linearGradient>
+            </defs>
+            <path d="M0,160 C240,240 480,80 720,160 C960,240 1200,80 1440,160 L1440,320 L0,320 Z" fill="url(#wg1)"/>
+            <path d="M0,200 C360,120 720,260 1080,190 C1260,155 1380,210 1440,200 L1440,320 L0,320 Z" fill="url(#wg2)"/>
+            <path d="M0,240 C480,180 960,280 1440,220 L1440,320 L0,320 Z" fill="url(#wg3)"/>
+        </svg>
+    </div>
+
+    <nav class="sidebar">
+        <div class="sidebar-brand">Tools</div>
+        <div class="sidebar-items">
+            <a href="/" class="sidebar-item">
+                <i class="lucide lucide-file-plus"></i>
+                <span>PDF Merger</span>
+            </a>
+            <a href="/compressor" class="sidebar-item">
+                <i class="lucide lucide-archive"></i>
+                <span>Compressor</span>
+            </a>
+            <a href="/extension-changer" class="sidebar-item">
+                <i class="lucide lucide-file-type"></i>
+                <span>Converter</span>
+            </a>
+            <a href="/pages-to-pdf" class="sidebar-item">
+                <i class="lucide lucide-file-text"></i>
+                <span>Pages → PDF</span>
+            </a>
+            <a href="/key-to-ppt" class="sidebar-item">
+                <i class="lucide lucide-presentation"></i>
+                <span>Key → PPT</span>
+            </a>
+            <a href="/watermark" class="sidebar-item">
+                <i class="lucide lucide-droplets"></i>
+                <span>Watermark</span>
+            </a>
+        </div>
+    </nav>
+
+    <div class="main-content">
+        <div class="container">
+            <div class="header">
+                <h1>Word to PDF</h1>
+                <p>Convert .doc and .docx files to PDF</p>
+            </div>
+
+            <div class="content">
+                <div class="upload-area" id="uploadArea">
+                    <div class="upload-icon">📝</div>
+                    <div class="upload-text">Drag and drop a Word file here or click to select</div>
+                    <div style="font-size:0.8rem; color:#999; margin-bottom:16px;">Supports .doc and .docx</div>
+                    <input type="file" id="fileInput" accept=".doc,.docx" style="display:none;">
+                    <button class="btn" onclick="document.getElementById('fileInput').click()">Select Word File</button>
+                </div>
+
+                <div id="fileInfo" style="display:none;">
+                    <div class="file-item" id="fileDisplay"></div>
+                    <div style="text-align:center; margin-top:20px;">
+                        <button class="btn" id="convertBtn" onclick="convertWord()">Convert to PDF</button>
+                    </div>
+                </div>
+
+                <div id="result"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let selectedFile = null, outputFileName = null;
+
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput  = document.getElementById('fileInput');
+
+        fileInput.addEventListener('change', e => { if (e.target.files[0]) { selectedFile = e.target.files[0]; displayFile(); } });
+        uploadArea.addEventListener('dragover',  e => { e.preventDefault(); uploadArea.classList.add('dragover'); });
+        uploadArea.addEventListener('dragleave', e => { e.preventDefault(); uploadArea.classList.remove('dragover'); });
+        uploadArea.addEventListener('drop', e => {
+            e.preventDefault(); uploadArea.classList.remove('dragover');
+            const f = e.dataTransfer.files[0];
+            if (f && /\.(doc|docx)$/i.test(f.name)) { selectedFile = f; displayFile(); }
+            else showError('Only .doc and .docx files are accepted.');
+        });
+
+        function displayFile() {
+            document.getElementById('fileDisplay').innerHTML = `
+                <div class="file-icon">📝</div>
+                <div class="file-name">${selectedFile.name}</div>
+                <div class="file-size">${(selectedFile.size / 1024).toFixed(1)} KB</div>`;
+            document.getElementById('fileInfo').style.display = 'block';
+            document.getElementById('result').innerHTML = '';
+        }
+
+        function convertWord() {
+            const resultDiv = document.getElementById('result');
+            resultDiv.className = '';
+            resultDiv.innerHTML = '<div class="loading"></div>Converting...';
+            document.getElementById('convertBtn').disabled = true;
+
+            const formData = new FormData();
+            formData.append('file', selectedFile);
+
+            fetch('/convert-word', { method: 'POST', body: formData })
+                .then(r => r.json())
+                .then(data => {
+                    document.getElementById('convertBtn').disabled = false;
+                    if (data.status === 'success') {
+                        outputFileName = data.filename;
+                        resultDiv.className = 'result success';
+                        resultDiv.innerHTML = `
+                            <div style="margin-bottom:10px;">✅ ${data.message}</div>
+                            <div style="font-size:0.85rem;color:#555;margin-bottom:14px;">Output size: ${data.size}</div>
+                            <button class="btn" onclick="downloadFile()">Download PDF</button>`;
+                    } else {
+                        resultDiv.className = 'result error';
+                        resultDiv.innerHTML = `❌ ${data.message}`;
+                    }
+                })
+                .catch(err => {
+                    document.getElementById('convertBtn').disabled = false;
+                    resultDiv.className = 'result error';
+                    resultDiv.innerHTML = `❌ ${err.message}`;
+                });
+        }
+
+        function downloadFile() {
+            if (!outputFileName) return;
+            const a = document.createElement('a');
+            a.href = `/download/${outputFileName}`;
+            a.download = outputFileName;
+            document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        }
+
+        function showError(msg) {
+            const r = document.getElementById('result');
+            r.className = 'result error';
+            r.innerHTML = `❌ ${msg}`;
+        }
+    </script>
+</body>
+</html>

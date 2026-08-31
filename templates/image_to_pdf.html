@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Image to PDF</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lucide-static@0.294.0/font/lucide.min.css">
+    <style>
+        .image-grid { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0; }
+        .image-card {
+            position: relative;
+            width: 110px;
+            border-radius: 8px;
+            overflow: hidden;
+            border: 1px solid #e5e5e5;
+            background: #fafafa;
+        }
+        .image-card img { width: 100%; height: 80px; object-fit: cover; display: block; }
+        .image-card .img-name {
+            font-size: 0.7rem; color: #777;
+            padding: 4px 6px; white-space: nowrap;
+            overflow: hidden; text-overflow: ellipsis;
+        }
+        .image-card .remove-btn {
+            position: absolute; top: 4px; right: 4px;
+            background: rgba(0,0,0,0.5); color: white;
+            border: none; border-radius: 50%; width: 18px; height: 18px;
+            font-size: 0.65rem; cursor: pointer; display: flex;
+            align-items: center; justify-content: center;
+        }
+        .image-card .order-badge {
+            position: absolute; top: 4px; left: 4px;
+            background: #1a1a1a; color: #fff;
+            border-radius: 50%; width: 18px; height: 18px;
+            font-size: 0.65rem; font-weight: 700;
+            display: flex; align-items: center; justify-content: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="wave-bg">
+        <svg viewBox="0 0 1440 320" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+                <linearGradient id="wg1" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#c1440e" stop-opacity="0.12"/>
+                    <stop offset="100%" stop-color="#e07b39" stop-opacity="0.08"/>
+                </linearGradient>
+                <linearGradient id="wg2" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#d4845a" stop-opacity="0.1"/>
+                    <stop offset="100%" stop-color="#c1440e" stop-opacity="0.07"/>
+                </linearGradient>
+                <linearGradient id="wg3" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#e8b48a" stop-opacity="0.08"/>
+                    <stop offset="100%" stop-color="#d4845a" stop-opacity="0.05"/>
+                </linearGradient>
+            </defs>
+            <path d="M0,160 C240,240 480,80 720,160 C960,240 1200,80 1440,160 L1440,320 L0,320 Z" fill="url(#wg1)"/>
+            <path d="M0,200 C360,120 720,260 1080,190 C1260,155 1380,210 1440,200 L1440,320 L0,320 Z" fill="url(#wg2)"/>
+            <path d="M0,240 C480,180 960,280 1440,220 L1440,320 L0,320 Z" fill="url(#wg3)"/>
+        </svg>
+    </div>
+
+    <nav class="sidebar">
+        <div class="sidebar-brand">Tools</div>
+        <div class="sidebar-items">
+            <a href="/" class="sidebar-item">
+                <i class="lucide lucide-file-plus"></i>
+                <span>PDF Merger</span>
+            </a>
+            <a href="/compressor" class="sidebar-item">
+                <i class="lucide lucide-archive"></i>
+                <span>Compressor</span>
+            </a>
+            <a href="/extension-changer" class="sidebar-item">
+                <i class="lucide lucide-file-type"></i>
+                <span>Converter</span>
+            </a>
+            <a href="/pages-to-pdf" class="sidebar-item">
+                <i class="lucide lucide-file-text"></i>
+                <span>Pages → PDF</span>
+            </a>
+            <a href="/key-to-ppt" class="sidebar-item">
+                <i class="lucide lucide-presentation"></i>
+                <span>Key → PPT</span>
+            </a>
+            <a href="/watermark" class="sidebar-item">
+                <i class="lucide lucide-droplets"></i>
+                <span>Watermark</span>
+            </a>
+        </div>
+    </nav>
+
+    <div class="main-content">
+        <div class="container">
+            <div class="header">
+                <h1>Image to PDF</h1>
+                <p>Combine one or more images into a single PDF</p>
+            </div>
+
+            <div class="content">
+                <div class="upload-area" id="uploadArea">
+                    <div class="upload-icon">🖼️</div>
+                    <div class="upload-text">Drag and drop images here or click to select</div>
+                    <div style="font-size:0.8rem; color:#999; margin-bottom:16px;">Supports JPG, PNG, BMP, TIFF, WEBP, GIF — multiple files allowed</div>
+                    <input type="file" id="fileInput" accept=".jpg,.jpeg,.png,.bmp,.tiff,.tif,.webp,.gif" multiple style="display:none;">
+                    <button class="btn" onclick="document.getElementById('fileInput').click()">Select Images</button>
+                </div>
+
+                <div id="previewSection" style="display:none;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                        <span style="color:#777; font-size:0.85rem;" id="imageCount"></span>
+                        <button class="btn" style="padding:6px 12px; font-size:0.8rem;" onclick="document.getElementById('fileInput').click()">+ Add More</button>
+                    </div>
+                    <div class="image-grid" id="imageGrid"></div>
+                    <div style="text-align:center; margin-top:16px;">
+                        <button class="btn" id="convertBtn" onclick="convertImages()">Convert to PDF</button>
+                    </div>
+                </div>
+
+                <div id="result"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let selectedFiles = [], outputFileName = null;
+
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput  = document.getElementById('fileInput');
+
+        fileInput.addEventListener('change', e => { addFiles(Array.from(e.target.files)); fileInput.value = ''; });
+        uploadArea.addEventListener('dragover',  e => { e.preventDefault(); uploadArea.classList.add('dragover'); });
+        uploadArea.addEventListener('dragleave', e => { e.preventDefault(); uploadArea.classList.remove('dragover'); });
+        uploadArea.addEventListener('drop', e => { e.preventDefault(); uploadArea.classList.remove('dragover'); addFiles(Array.from(e.dataTransfer.files)); });
+
+        function addFiles(files) {
+            const allowed = ['jpg','jpeg','png','bmp','tiff','tif','webp','gif'];
+            files.forEach(f => { if (allowed.includes(f.name.split('.').pop().toLowerCase())) selectedFiles.push(f); });
+            renderPreviews();
+        }
+
+        function removeFile(idx) { selectedFiles.splice(idx, 1); renderPreviews(); }
+
+        function renderPreviews() {
+            const grid = document.getElementById('imageGrid');
+            const section = document.getElementById('previewSection');
+            if (selectedFiles.length === 0) { section.style.display = 'none'; return; }
+            section.style.display = 'block';
+            document.getElementById('imageCount').textContent = `${selectedFiles.length} image(s) — PDF pages follow this order`;
+            grid.innerHTML = '';
+            selectedFiles.forEach((f, i) => {
+                const url = URL.createObjectURL(f);
+                const card = document.createElement('div');
+                card.className = 'image-card';
+                card.innerHTML = `
+                    <div class="order-badge">${i + 1}</div>
+                    <button class="remove-btn" onclick="removeFile(${i})">✕</button>
+                    <img src="${url}" alt="${f.name}">
+                    <div class="img-name">${f.name}</div>`;
+                grid.appendChild(card);
+            });
+            document.getElementById('result').innerHTML = '';
+        }
+
+        function convertImages() {
+            if (selectedFiles.length === 0) return;
+            const resultDiv = document.getElementById('result');
+            resultDiv.className = '';
+            resultDiv.innerHTML = '<div class="loading"></div>Converting images to PDF...';
+            document.getElementById('convertBtn').disabled = true;
+
+            const formData = new FormData();
+            selectedFiles.forEach(f => formData.append('files', f));
+
+            fetch('/convert-images', { method: 'POST', body: formData })
+                .then(r => r.json())
+                .then(data => {
+                    document.getElementById('convertBtn').disabled = false;
+                    if (data.status === 'success') {
+                        outputFileName = data.filename;
+                        resultDiv.className = 'result success';
+                        resultDiv.innerHTML = `
+                            <div style="margin-bottom:10px;">✅ ${data.message}</div>
+                            <div style="font-size:0.85rem;color:#555;margin-bottom:14px;">Output size: ${data.size}</div>
+                            <button class="btn" onclick="downloadFile()">Download PDF</button>`;
+                    } else {
+                        resultDiv.className = 'result error';
+                        resultDiv.innerHTML = `❌ ${data.message}`;
+                    }
+                })
+                .catch(err => {
+                    document.getElementById('convertBtn').disabled = false;
+                    resultDiv.className = 'result error';
+                    resultDiv.innerHTML = `❌ ${err.message}`;
+                });
+        }
+
+        function downloadFile() {
+            if (!outputFileName) return;
+            const a = document.createElement('a');
+            a.href = `/download/${outputFileName}`;
+            a.download = outputFileName;
+            document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        }
+    </script>
+</body>
+</html>

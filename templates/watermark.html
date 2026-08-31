@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF Watermark</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lucide-static@0.294.0/font/lucide.min.css">
+    <style>
+        /* ── Tab bar ── */
+        .tab-bar { display:flex; gap:10px; margin-bottom:28px; }
+        .tab {
+            flex:1; padding:14px 10px; text-align:center; border-radius:12px;
+            border:1.5px solid rgba(180,130,90,0.25); background:#fdf6ee;
+            cursor:pointer; font-weight:700; font-size:0.875rem;
+            color:#9a7560; transition:all 0.2s ease;
+            box-shadow: 0 2px 8px rgba(120,60,20,0.05);
+        }
+        .tab:hover { border-color:#c1440e; color:#c1440e; transform:translateY(-1px); }
+        .tab.active {
+            background: var(--grad, linear-gradient(135deg,#c1440e,#e07b39));
+            border-color: transparent;
+            color:#fff;
+            box-shadow: 0 2px 10px rgba(193,68,14,0.18);
+            transform:translateY(-1px);
+        }
+
+        /* ── Panels ── */
+        .panel { display:none; }
+        .panel.active { display:block; }
+
+        /* ── Form ── */
+        .form-row { margin-bottom:18px; }
+        .form-row label { display:block; font-size:0.78rem; font-weight:700; color:#9a7560; margin-bottom:7px; text-transform:uppercase; letter-spacing:0.05em; }
+        .form-input {
+            width:100%; padding:10px 14px; border-radius:8px;
+            border:1.5px solid rgba(180,130,90,0.25); background:#fdf6ee;
+            color:#2c1a0e; font-size:0.875rem;
+            transition: border-color 0.2s, box-shadow 0.2s;
+            box-shadow: 0 1px 4px rgba(120,60,20,0.05);
+        }
+        .form-input:focus { outline:none; border-color:#c1440e; box-shadow:0 0 0 3px rgba(193,68,14,0.08); }
+        .form-row-inline { display:flex; gap:14px; flex-wrap:wrap; }
+        .form-row-inline .form-row { flex:1; min-width:120px; }
+
+        /* ── Preview box ── */
+        .preview-box {
+            width:100%; height:150px; border-radius:12px;
+            border:1.5px dashed rgba(180,130,90,0.3); background:#fdf6ee;
+            display:flex; align-items:center; justify-content:center;
+            margin-bottom:20px; overflow:hidden;
+        }
+        .preview-text { font-weight:800; opacity:0.3; pointer-events:none; transform-origin:center; white-space:nowrap; }
+
+        /* ── Watermark type toggle ── */
+        .wm-type-toggle { display:flex; gap:10px; margin-bottom:20px; }
+        .wm-type-btn {
+            flex:1; padding:16px 10px; border-radius:12px;
+            border:1.5px solid rgba(180,130,90,0.25); background:#fdf6ee;
+            cursor:pointer; font-weight:700; font-size:0.875rem;
+            color:#9a7560; transition:all 0.2s ease; text-align:center;
+            box-shadow: 0 2px 8px rgba(120,60,20,0.05);
+            display:flex; flex-direction:column; align-items:center; gap:6px;
+        }
+        .wm-type-btn .btn-icon { font-size:1.4rem; }
+        .wm-type-btn:hover { border-color:#c1440e; color:#c1440e; transform:translateY(-1px); }
+        .wm-type-btn.active {
+            background: linear-gradient(135deg,#c1440e,#e07b39);
+            border-color: transparent;
+            color:#fff;
+            box-shadow: 0 2px 10px rgba(193,68,14,0.18);
+            transform:translateY(-1px);
+        }
+
+        /* ── Position blocks ── */
+        .position-grid { display:flex; gap:10px; }
+        .pos-block {
+            flex:1; padding:16px 10px; border-radius:12px;
+            border:1.5px solid rgba(180,130,90,0.25); background:#fdf6ee;
+            cursor:pointer; font-weight:700; font-size:0.8rem;
+            color:#9a7560; transition:all 0.2s ease; text-align:center;
+            box-shadow: 0 2px 8px rgba(120,60,20,0.05);
+            display:flex; flex-direction:column; align-items:center; gap:6px;
+            user-select:none;
+        }
+        .pos-block .pos-icon { font-size:1.3rem; }
+        .pos-block:hover { border-color:#c1440e; color:#c1440e; transform:translateY(-1px); }
+        .pos-block.active {
+            background: linear-gradient(135deg,#c1440e,#e07b39);
+            border-color: transparent;
+            color:#fff;
+            box-shadow: 0 2px 10px rgba(193,68,14,0.18);
+            transform:translateY(-1px);
+        }
+        .pos-block input { display:none; }
+
+        input[type="color"] { width:44px; height:38px; border-radius:8px; border:1.5px solid rgba(180,130,90,0.25); cursor:pointer; padding:2px; background:#fdf6ee; }
+        input[type="range"] { width:100%; accent-color:#c1440e; }
+
+        .info-note {
+            background:#fdf6ee; border:1.5px solid rgba(180,130,90,0.2); border-radius:10px;
+            padding:14px 16px; margin-bottom:20px; font-size:0.85rem; color:#9a7560;
+            box-shadow: 0 2px 8px rgba(120,60,20,0.05);
+        }
+    </style>
+</head>
+<body>
+    <div class="wave-bg">
+        <svg viewBox="0 0 1440 320" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+                <linearGradient id="wg1" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#c1440e" stop-opacity="0.12"/>
+                    <stop offset="100%" stop-color="#e07b39" stop-opacity="0.08"/>
+                </linearGradient>
+                <linearGradient id="wg2" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#d4845a" stop-opacity="0.1"/>
+                    <stop offset="100%" stop-color="#c1440e" stop-opacity="0.07"/>
+                </linearGradient>
+                <linearGradient id="wg3" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#e8b48a" stop-opacity="0.08"/>
+                    <stop offset="100%" stop-color="#d4845a" stop-opacity="0.05"/>
+                </linearGradient>
+            </defs>
+            <path d="M0,160 C240,240 480,80 720,160 C960,240 1200,80 1440,160 L1440,320 L0,320 Z" fill="url(#wg1)"/>
+            <path d="M0,200 C360,120 720,260 1080,190 C1260,155 1380,210 1440,200 L1440,320 L0,320 Z" fill="url(#wg2)"/>
+            <path d="M0,240 C480,180 960,280 1440,220 L1440,320 L0,320 Z" fill="url(#wg3)"/>
+        </svg>
+    </div>
+
+    <nav class="sidebar">
+        <div class="sidebar-brand">Tools</div>
+        <div class="sidebar-items">
+            <a href="/" class="sidebar-item">
+                <i class="lucide lucide-file-plus"></i>
+                <span>PDF Merger</span>
+            </a>
+            <a href="/compressor" class="sidebar-item">
+                <i class="lucide lucide-archive"></i>
+                <span>Compressor</span>
+            </a>
+            <a href="/extension-changer" class="sidebar-item">
+                <i class="lucide lucide-file-type"></i>
+                <span>Converter</span>
+            </a>
+            <a href="/pages-to-pdf" class="sidebar-item">
+                <i class="lucide lucide-file-text"></i>
+                <span>Pages → PDF</span>
+            </a>
+            <a href="/key-to-ppt" class="sidebar-item">
+                <i class="lucide lucide-presentation"></i>
+                <span>Key → PPT</span>
+            </a>
+            <a href="/watermark" class="sidebar-item active">
+                <i class="lucide lucide-droplets"></i>
+                <span>Watermark</span>
+            </a>
+        </div>
+    </nav>
+
+    <div class="main-content">
+        <div class="container">
+            <div class="header">
+                <h1>PDF Watermark</h1>
+                <p>Add or remove watermarks from PDF files</p>
+            </div>
+
+            <div class="content">
+                <div class="tab-bar">
+                    <div class="tab active" onclick="switchTab('add')">💧 Add Watermark</div>
+                    <div class="tab" onclick="switchTab('remove')">🧹 Remove Watermark</div>
+                </div>
+
+                <!-- ADD PANEL -->
+                <div class="panel active" id="panel-add">
+                    <div class="wm-type-toggle">
+                        <div class="wm-type-btn active" id="btn-text" onclick="setWmType('text')">
+                            <span class="btn-icon">✏️</span>
+                            Text Watermark
+                        </div>
+                        <div class="wm-type-btn" id="btn-image" onclick="setWmType('image')">
+                            <span class="btn-icon">🖼️</span>
+                            Image Watermark
+                        </div>
+                    </div>
+
+                    <div class="preview-box">
+                        <span class="preview-text" id="previewText">WATERMARK</span>
+                    </div>
+
+                    <div id="textOptions">
+                        <div class="form-row">
+                            <label>Watermark Text</label>
+                            <input class="form-input" type="text" id="wmText" value="CONFIDENTIAL" oninput="updatePreview()">
+                        </div>
+                        <div class="form-row-inline">
+                            <div class="form-row">
+                                <label>Font Size</label>
+                                <input class="form-input" type="number" id="wmSize" value="48" min="10" max="120" oninput="updatePreview()">
+                            </div>
+                            <div class="form-row">
+                                <label>Color</label>
+                                <input type="color" id="wmColor" value="#FF0000" oninput="updatePreview()">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="imageOptions" style="display:none;">
+                        <div class="form-row">
+                            <label>Watermark Image (PNG/JPG)</label>
+                            <input class="form-input" type="file" id="wmImage" accept=".png,.jpg,.jpeg" onchange="updatePreview()">
+                        </div>
+                    </div>
+
+                    <div class="form-row-inline">
+                        <div class="form-row">
+                            <label>Opacity: <span id="opacityVal">30%</span></label>
+                            <input type="range" id="wmOpacity" min="5" max="100" value="30" oninput="document.getElementById('opacityVal').textContent=this.value+'%'; updatePreview()">
+                        </div>
+                        <div class="form-row">
+                            <label>Rotation: <span id="rotationVal">45°</span></label>
+                            <input type="range" id="wmRotation" min="0" max="360" value="45" oninput="document.getElementById('rotationVal').textContent=this.value+'°'; updatePreview()">
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <label>Position</label>
+                        <div class="position-grid">
+                            <div class="pos-block active" id="pos-center" onclick="selectPos('center')">
+                                <input type="radio" name="wm_position" value="center" checked>
+                                <span class="pos-icon">⊙</span>
+                                Center
+                            </div>
+                            <div class="pos-block" id="pos-tile" onclick="selectPos('tile')">
+                                <input type="radio" name="wm_position" value="tile">
+                                <span class="pos-icon">⊞</span>
+                                Tile (repeat)
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="upload-area" id="uploadAreaAdd" style="margin:16px 0; padding:24px;">
+                        <div class="upload-icon" style="font-size:1.6rem;">📄</div>
+                        <div class="upload-text" style="font-size:0.9rem;">Upload PDF to watermark</div>
+                        <input type="file" id="pdfInputAdd" accept=".pdf" style="display:none;">
+                        <button class="btn" style="margin-top:12px;" onclick="document.getElementById('pdfInputAdd').click()">Select PDF</button>
+                    </div>
+                    <div class="file-item" id="fileDisplayAdd" style="display:none;"></div>
+
+                    <div style="text-align:center; margin-top:16px;">
+                        <button class="btn" id="addBtn" onclick="addWatermark()" disabled>Add Watermark</button>
+                    </div>
+                </div>
+
+                <!-- REMOVE PANEL -->
+                <div class="panel" id="panel-remove">
+                    <div class="info-note">
+                        ℹ️ Removes annotation-based and stamp watermarks. Watermarks baked into page content may not be fully removable.
+                    </div>
+
+                    <div class="upload-area" id="uploadAreaRemove" style="padding:24px;">
+                        <div class="upload-icon" style="font-size:1.6rem;">📄</div>
+                        <div class="upload-text" style="font-size:0.9rem;">Upload PDF to remove watermark</div>
+                        <input type="file" id="pdfInputRemove" accept=".pdf" style="display:none;">
+                        <button class="btn" style="margin-top:12px;" onclick="document.getElementById('pdfInputRemove').click()">Select PDF</button>
+                    </div>
+                    <div class="file-item" id="fileDisplayRemove" style="display:none;"></div>
+
+                    <div style="text-align:center; margin-top:20px;">
+                        <button class="btn" id="removeBtn" onclick="removeWatermark()" disabled>Remove Watermark</button>
+                    </div>
+                </div>
+
+                <div id="result" style="margin-top:16px;"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let wmType = 'text', pdfFileAdd = null, pdfFileRemove = null, outputFileName = null;
+
+        function switchTab(tab) {
+            document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', (i === 0) === (tab === 'add')));
+            document.getElementById('panel-add').classList.toggle('active', tab === 'add');
+            document.getElementById('panel-remove').classList.toggle('active', tab === 'remove');
+            document.getElementById('result').innerHTML = '';
+        }
+
+        function setWmType(type) {
+            wmType = type;
+            document.getElementById('btn-text').classList.toggle('active', type === 'text');
+            document.getElementById('btn-image').classList.toggle('active', type === 'image');
+            document.getElementById('textOptions').style.display  = type === 'text'  ? 'block' : 'none';
+            document.getElementById('imageOptions').style.display = type === 'image' ? 'block' : 'none';
+            updatePreview();
+        }
+
+        function selectPos(val) {
+            document.querySelectorAll('.pos-block').forEach(b => b.classList.remove('active'));
+            document.getElementById('pos-' + val).classList.add('active');
+            document.querySelector(`.pos-block#pos-${val} input`).checked = true;
+            updatePreview();
+        }
+
+        function updatePreview() {
+            const text    = document.getElementById('wmText').value || 'WATERMARK';
+            const size    = parseInt(document.getElementById('wmSize').value) || 48;
+            const color   = document.getElementById('wmColor').value;
+            const opacity = parseInt(document.getElementById('wmOpacity').value) / 100;
+            const rotation = parseInt(document.getElementById('wmRotation').value);
+            const el = document.getElementById('previewText');
+            el.textContent = wmType === 'text' ? text : '🖼️ Image';
+            el.style.fontSize  = Math.min(size, 48) + 'px';
+            el.style.color     = color;
+            el.style.opacity   = opacity;
+            el.style.transform = `rotate(-${rotation}deg)`;
+        }
+
+        const uploadAreaAdd = document.getElementById('uploadAreaAdd');
+        const pdfInputAdd   = document.getElementById('pdfInputAdd');
+        pdfInputAdd.addEventListener('change', e => { if (e.target.files[0]) { pdfFileAdd = e.target.files[0]; showFile('Add', pdfFileAdd); } });
+        uploadAreaAdd.addEventListener('dragover',  e => { e.preventDefault(); uploadAreaAdd.classList.add('dragover'); });
+        uploadAreaAdd.addEventListener('dragleave', e => { e.preventDefault(); uploadAreaAdd.classList.remove('dragover'); });
+        uploadAreaAdd.addEventListener('drop', e => {
+            e.preventDefault(); uploadAreaAdd.classList.remove('dragover');
+            if (e.dataTransfer.files[0]) { pdfFileAdd = e.dataTransfer.files[0]; showFile('Add', pdfFileAdd); }
+        });
+
+        const uploadAreaRemove = document.getElementById('uploadAreaRemove');
+        const pdfInputRemove   = document.getElementById('pdfInputRemove');
+        pdfInputRemove.addEventListener('change', e => { if (e.target.files[0]) { pdfFileRemove = e.target.files[0]; showFile('Remove', pdfFileRemove); } });
+        uploadAreaRemove.addEventListener('dragover',  e => { e.preventDefault(); uploadAreaRemove.classList.add('dragover'); });
+        uploadAreaRemove.addEventListener('dragleave', e => { e.preventDefault(); uploadAreaRemove.classList.remove('dragover'); });
+        uploadAreaRemove.addEventListener('drop', e => {
+            e.preventDefault(); uploadAreaRemove.classList.remove('dragover');
+            if (e.dataTransfer.files[0]) { pdfFileRemove = e.dataTransfer.files[0]; showFile('Remove', pdfFileRemove); }
+        });
+
+        function showFile(mode, f) {
+            const display = document.getElementById(`fileDisplay${mode}`);
+            display.style.display = 'flex';
+            display.innerHTML = `<div class="file-icon">📄</div><div class="file-name">${f.name}</div><div class="file-size">${(f.size/1024).toFixed(1)} KB</div>`;
+            document.getElementById(`${mode.toLowerCase()}Btn`).disabled = false;
+            document.getElementById('result').innerHTML = '';
+        }
+
+        function addWatermark() {
+            if (!pdfFileAdd) return;
+            const resultDiv = document.getElementById('result');
+            resultDiv.className = '';
+            resultDiv.innerHTML = '<div class="loading"></div>Adding watermark...';
+            document.getElementById('addBtn').disabled = true;
+
+            const formData = new FormData();
+            formData.append('pdf', pdfFileAdd);
+            formData.append('wm_type', wmType);
+            formData.append('wm_text', document.getElementById('wmText').value);
+            formData.append('wm_size', document.getElementById('wmSize').value);
+            formData.append('wm_color', document.getElementById('wmColor').value);
+            formData.append('wm_opacity', parseInt(document.getElementById('wmOpacity').value) / 100);
+            formData.append('wm_rotation', document.getElementById('wmRotation').value);
+            formData.append('wm_position', document.querySelector('input[name="wm_position"]:checked').value);
+            if (wmType === 'image' && document.getElementById('wmImage').files[0]) {
+                formData.append('wm_image', document.getElementById('wmImage').files[0]);
+            }
+
+            fetch('/add-watermark', { method: 'POST', body: formData })
+                .then(r => r.json())
+                .then(data => { document.getElementById('addBtn').disabled = false; showResult(data); })
+                .catch(err => { document.getElementById('addBtn').disabled = false; showError(err.message); });
+        }
+
+        function removeWatermark() {
+            if (!pdfFileRemove) return;
+            const resultDiv = document.getElementById('result');
+            resultDiv.className = '';
+            resultDiv.innerHTML = '<div class="loading"></div>Removing watermark...';
+            document.getElementById('removeBtn').disabled = true;
+
+            const formData = new FormData();
+            formData.append('pdf', pdfFileRemove);
+
+            fetch('/remove-watermark', { method: 'POST', body: formData })
+                .then(r => r.json())
+                .then(data => { document.getElementById('removeBtn').disabled = false; showResult(data); })
+                .catch(err => { document.getElementById('removeBtn').disabled = false; showError(err.message); });
+        }
+
+        function showResult(data) {
+            const resultDiv = document.getElementById('result');
+            if (data.status === 'success') {
+                outputFileName = data.filename;
+                resultDiv.className = 'result success';
+                resultDiv.innerHTML = `
+                    <div style="margin-bottom:10px;">✅ ${data.message}</div>
+                    <div style="font-size:0.85rem;color:#555;margin-bottom:14px;">Output size: ${data.size}</div>
+                    <button class="btn" onclick="downloadFile()">Download PDF</button>`;
+            } else {
+                showError(data.message);
+            }
+        }
+
+        function showError(msg) {
+            const r = document.getElementById('result');
+            r.className = 'result error';
+            r.innerHTML = `❌ ${msg}`;
+        }
+
+        function downloadFile() {
+            if (!outputFileName) return;
+            const a = document.createElement('a');
+            a.href = `/download/${outputFileName}`;
+            a.download = outputFileName;
+            document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        }
+
+        document.addEventListener('DOMContentLoaded', updatePreview);
+    </script>
+</body>
+</html>

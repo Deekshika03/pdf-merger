@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF Compressor</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lucide-static@0.294.0/font/lucide.min.css">
+</head>
+<body>
+    <div class="wave-bg">
+        <svg viewBox="0 0 1440 320" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+                <linearGradient id="wg1" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#c1440e" stop-opacity="0.12"/>
+                    <stop offset="100%" stop-color="#e07b39" stop-opacity="0.08"/>
+                </linearGradient>
+                <linearGradient id="wg2" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#d4845a" stop-opacity="0.1"/>
+                    <stop offset="100%" stop-color="#c1440e" stop-opacity="0.07"/>
+                </linearGradient>
+                <linearGradient id="wg3" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#e8b48a" stop-opacity="0.08"/>
+                    <stop offset="100%" stop-color="#d4845a" stop-opacity="0.05"/>
+                </linearGradient>
+            </defs>
+            <path d="M0,160 C240,240 480,80 720,160 C960,240 1200,80 1440,160 L1440,320 L0,320 Z" fill="url(#wg1)"/>
+            <path d="M0,200 C360,120 720,260 1080,190 C1260,155 1380,210 1440,200 L1440,320 L0,320 Z" fill="url(#wg2)"/>
+            <path d="M0,240 C480,180 960,280 1440,220 L1440,320 L0,320 Z" fill="url(#wg3)"/>
+        </svg>
+    </div>
+
+    <nav class="sidebar">
+        <div class="sidebar-brand">Tools</div>
+        <div class="sidebar-items">
+            <a href="/" class="sidebar-item">
+                <i class="lucide lucide-file-plus"></i>
+                <span>PDF Merger</span>
+            </a>
+            <a href="/compressor" class="sidebar-item active">
+                <i class="lucide lucide-archive"></i>
+                <span>Compressor</span>
+            </a>
+            <a href="/extension-changer" class="sidebar-item">
+                <i class="lucide lucide-file-type"></i>
+                <span>Converter</span>
+            </a>
+            <a href="/pages-to-pdf" class="sidebar-item">
+                <i class="lucide lucide-file-text"></i>
+                <span>Pages → PDF</span>
+            </a>
+            <a href="/key-to-ppt" class="sidebar-item">
+                <i class="lucide lucide-presentation"></i>
+                <span>Key → PPT</span>
+            </a>
+            <a href="/watermark" class="sidebar-item">
+                <i class="lucide lucide-droplets"></i>
+                <span>Watermark</span>
+            </a>
+        </div>
+    </nav>
+
+    <div class="main-content">
+        <div class="container">
+            <div class="header">
+                <h1>PDF Compressor</h1>
+                <p>Reduce PDF file size while maintaining quality</p>
+            </div>
+
+            <div class="content">
+                <div class="upload-area" id="uploadArea">
+                    <div class="upload-icon">📄</div>
+                    <div class="upload-text">Drag and drop a PDF file here or click to select</div>
+                    <input type="file" id="fileInput" accept=".pdf" style="display: none;">
+                    <button class="btn" onclick="document.getElementById('fileInput').click()">Select PDF</button>
+                </div>
+
+                <div id="fileInfo" style="display: none;">
+                    <div class="file-item" id="fileDisplay"></div>
+
+                    <div style="margin: 20px 0;">
+                        <label style="display: block; margin-bottom: 10px; font-weight: 600; font-size: 0.875rem; color: #444;">Compression Level</label>
+                        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                            <label class="compression-option">
+                                <input type="radio" name="level" value="high">
+                                <span>High</span>
+                            </label>
+                            <label class="compression-option">
+                                <input type="radio" name="level" value="moderate" checked>
+                                <span>Moderate</span>
+                            </label>
+                            <label class="compression-option">
+                                <input type="radio" name="level" value="low">
+                                <span>Low</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div style="text-align: center;">
+                        <button class="btn" id="compressBtn" onclick="compressPDF()">Compress PDF</button>
+                    </div>
+                </div>
+
+                <div id="result"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let selectedFile = null;
+        let compressedFileName = null;
+
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+
+        fileInput.addEventListener('change', handleFile);
+        uploadArea.addEventListener('dragover', e => { e.preventDefault(); uploadArea.classList.add('dragover'); });
+        uploadArea.addEventListener('dragleave', e => { e.preventDefault(); uploadArea.classList.remove('dragover'); });
+        uploadArea.addEventListener('drop', e => {
+            e.preventDefault(); uploadArea.classList.remove('dragover');
+            const files = Array.from(e.dataTransfer.files).filter(f => f.type === 'application/pdf');
+            if (files.length > 0) { selectedFile = files[0]; displayFile(); }
+        });
+
+        function handleFile(e) {
+            if (e.target.files.length > 0) { selectedFile = e.target.files[0]; displayFile(); }
+        }
+
+        function displayFile() {
+            document.getElementById('fileDisplay').innerHTML = `
+                <div class="file-icon">📄</div>
+                <div class="file-name">${selectedFile.name}</div>
+                <div class="file-size">${(selectedFile.size / 1024 / 1024).toFixed(2)} MB</div>`;
+            document.getElementById('fileInfo').style.display = 'block';
+            document.getElementById('result').innerHTML = '';
+        }
+
+        function compressPDF() {
+            const resultDiv = document.getElementById('result');
+            const level = document.querySelector('input[name="level"]:checked').value;
+            resultDiv.innerHTML = '<div class="loading"></div>Compressing...';
+
+            const formData = new FormData();
+            formData.append('pdf', selectedFile);
+            formData.append('level', level);
+
+            fetch('/compress', { method: 'POST', body: formData })
+                .then(r => r.json())
+                .then(data => {
+                    if (data.status === 'success') {
+                        compressedFileName = data.filename;
+                        resultDiv.className = 'result success';
+                        resultDiv.innerHTML = `
+                            <div style="margin-bottom: 10px;">✅ ${data.message}</div>
+                            <div style="display: flex; gap: 20px; font-size: 0.85rem; margin-bottom: 14px;">
+                                <span>Original: <strong>${data.original_size}</strong></span>
+                                <span>Compressed: <strong>${data.compressed_size}</strong></span>
+                                <span>Saved: <strong>${data.reduction}</strong></span>
+                            </div>
+                            <button class="btn" onclick="downloadCompressed()">Download</button>`;
+                    } else {
+                        resultDiv.className = 'result error';
+                        resultDiv.innerHTML = `❌ ${data.message}`;
+                    }
+                })
+                .catch(err => {
+                    resultDiv.className = 'result error';
+                    resultDiv.innerHTML = `❌ ${err.message}`;
+                });
+        }
+
+        function downloadCompressed() {
+            if (!compressedFileName) return;
+            const a = document.createElement('a');
+            a.href = `/download/${compressedFileName}`;
+            a.download = compressedFileName;
+            document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        }
+    </script>
+</body>
+</html>

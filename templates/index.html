@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF Merger</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lucide-static@0.294.0/font/lucide.min.css">
+</head>
+<body>
+    <div class="wave-bg">
+        <svg viewBox="0 0 1440 320" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+                <linearGradient id="wg1" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#c1440e" stop-opacity="0.12"/>
+                    <stop offset="100%" stop-color="#e07b39" stop-opacity="0.08"/>
+                </linearGradient>
+                <linearGradient id="wg2" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#d4845a" stop-opacity="0.1"/>
+                    <stop offset="100%" stop-color="#c1440e" stop-opacity="0.07"/>
+                </linearGradient>
+                <linearGradient id="wg3" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#e8b48a" stop-opacity="0.08"/>
+                    <stop offset="100%" stop-color="#d4845a" stop-opacity="0.05"/>
+                </linearGradient>
+            </defs>
+            <path d="M0,160 C240,240 480,80 720,160 C960,240 1200,80 1440,160 L1440,320 L0,320 Z" fill="url(#wg1)"/>
+            <path d="M0,200 C360,120 720,260 1080,190 C1260,155 1380,210 1440,200 L1440,320 L0,320 Z" fill="url(#wg2)"/>
+            <path d="M0,240 C480,180 960,280 1440,220 L1440,320 L0,320 Z" fill="url(#wg3)"/>
+        </svg>
+    </div>
+
+    <nav class="sidebar">
+        <div class="sidebar-brand">Tools</div>
+        <div class="sidebar-items">
+            <a href="/" class="sidebar-item active">
+                <i class="lucide lucide-file-plus"></i>
+                <span>PDF Merger</span>
+            </a>
+            <a href="/compressor" class="sidebar-item">
+                <i class="lucide lucide-archive"></i>
+                <span>Compressor</span>
+            </a>
+            <a href="/extension-changer" class="sidebar-item">
+                <i class="lucide lucide-file-type"></i>
+                <span>Converter</span>
+            </a>
+            <a href="/pages-to-pdf" class="sidebar-item">
+                <i class="lucide lucide-file-text"></i>
+                <span>Pages → PDF</span>
+            </a>
+            <a href="/key-to-ppt" class="sidebar-item">
+                <i class="lucide lucide-presentation"></i>
+                <span>Key → PPT</span>
+            </a>
+            <a href="/watermark" class="sidebar-item">
+                <i class="lucide lucide-droplets"></i>
+                <span>Watermark</span>
+            </a>
+        </div>
+    </nav>
+
+    <div class="main-content">
+        <div class="container">
+            <div class="header">
+                <h1>PDF Merger</h1>
+                <p>Combine multiple PDF files into one document</p>
+            </div>
+
+            <div class="content">
+                <div class="upload-area" id="uploadArea">
+                    <div class="upload-icon">📄</div>
+                    <div class="upload-text">Drag and drop PDF files here or click to select</div>
+                    <div style="font-size: 0.8rem; color: #999; margin-bottom: 16px;">Only PDF files are accepted</div>
+                    <input type="file" id="fileInput" multiple accept=".pdf" style="display: none;">
+                    <button class="btn" onclick="document.getElementById('fileInput').click()">Select PDFs</button>
+                </div>
+
+                <div class="file-list" id="fileList"></div>
+
+                <div class="merge-section">
+                    <button class="btn" id="mergeBtn" onclick="mergePDFs()" disabled>Merge PDFs</button>
+                </div>
+
+                <div id="result"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let selectedFiles = [];
+        let mergedFileName = null;
+
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+
+        fileInput.addEventListener('change', handleFiles);
+        uploadArea.addEventListener('dragover', e => { e.preventDefault(); uploadArea.classList.add('dragover'); });
+        uploadArea.addEventListener('dragleave', e => { e.preventDefault(); uploadArea.classList.remove('dragover'); });
+        uploadArea.addEventListener('drop', e => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            const files = Array.from(e.dataTransfer.files).filter(f => f.type === 'application/pdf');
+            if (files.length > 0) { selectedFiles = files; displayFiles(); }
+        });
+
+        function handleFiles(e) {
+            selectedFiles = Array.from(e.target.files);
+            displayFiles();
+        }
+
+        function displayFiles() {
+            document.getElementById('fileList').innerHTML = selectedFiles.map(f =>
+                `<div class="file-item">
+                    <div class="file-icon">📄</div>
+                    <div class="file-name">${f.name}</div>
+                    <div class="file-size">${(f.size / 1024 / 1024).toFixed(2)} MB</div>
+                </div>`
+            ).join('');
+            document.getElementById('mergeBtn').disabled = selectedFiles.length < 2;
+        }
+
+        function mergePDFs() {
+            const resultDiv = document.getElementById('result');
+            resultDiv.innerHTML = `<div class="loading"></div>Merging...
+                <div class="progress-container" id="progressContainer">
+                    <div class="progress-bar" id="progressBar"></div>
+                </div>
+                <div class="progress-text" id="progressText">Preparing files...</div>`;
+
+            setTimeout(() => { document.getElementById('progressContainer').classList.add('show'); updateProgress(20, 'Processing files...'); }, 300);
+
+            const formData = new FormData();
+            selectedFiles.forEach(f => formData.append('pdfs', f));
+
+            setTimeout(() => updateProgress(60, 'Merging documents...'), 800);
+            setTimeout(() => updateProgress(90, 'Finalizing...'), 1200);
+
+            fetch('/merge', { method: 'POST', body: formData })
+                .then(r => r.json())
+                .then(data => {
+                    updateProgress(100, 'Complete!');
+                    setTimeout(() => {
+                        if (data.status === 'success') {
+                            mergedFileName = data.filename || 'merged.pdf';
+                            const defaultName = mergedFileName.replace('.pdf', '');
+                            resultDiv.className = 'result success';
+                            resultDiv.innerHTML = `
+                                <div style="margin-bottom: 12px;">✅ ${data.message}</div>
+                                <div class="download-section">
+                                    <input type="text" class="filename-input" id="filenameInput" value="${defaultName}">
+                                    <span style="color: #888;">.pdf</span>
+                                    <button class="btn" onclick="downloadMergedPDF()">Download</button>
+                                </div>`;
+                        } else {
+                            resultDiv.className = 'result error';
+                            resultDiv.innerHTML = `❌ ${data.message}`;
+                        }
+                    }, 500);
+                })
+                .catch(err => {
+                    resultDiv.className = 'result error';
+                    resultDiv.innerHTML = `❌ ${err.message}`;
+                });
+        }
+
+        function updateProgress(percent, text) {
+            const bar = document.getElementById('progressBar');
+            const txt = document.getElementById('progressText');
+            if (bar) bar.style.width = percent + '%';
+            if (txt) txt.textContent = text;
+        }
+
+        function downloadMergedPDF() {
+            if (!mergedFileName) return;
+            const customName = document.getElementById('filenameInput').value.trim();
+            const downloadName = customName ? `${customName}.pdf` : mergedFileName;
+            const a = document.createElement('a');
+            a.href = `/download/${mergedFileName}`;
+            a.download = downloadName;
+            document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        }
+    </script>
+</body>
+</html>
