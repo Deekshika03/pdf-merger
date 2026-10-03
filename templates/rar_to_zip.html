@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RAR to ZIP</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lucide-static@0.294.0/font/lucide.min.css">
+</head>
+<body>
+    <div class="wave-bg">
+        <svg viewBox="0 0 1440 320" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+                <linearGradient id="wg1" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#c1440e" stop-opacity="0.12"/>
+                    <stop offset="100%" stop-color="#e07b39" stop-opacity="0.08"/>
+                </linearGradient>
+                <linearGradient id="wg2" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#d4845a" stop-opacity="0.1"/>
+                    <stop offset="100%" stop-color="#c1440e" stop-opacity="0.07"/>
+                </linearGradient>
+                <linearGradient id="wg3" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#e8b48a" stop-opacity="0.08"/>
+                    <stop offset="100%" stop-color="#d4845a" stop-opacity="0.05"/>
+                </linearGradient>
+            </defs>
+            <path d="M0,160 C240,240 480,80 720,160 C960,240 1200,80 1440,160 L1440,320 L0,320 Z" fill="url(#wg1)"/>
+            <path d="M0,200 C360,120 720,260 1080,190 C1260,155 1380,210 1440,200 L1440,320 L0,320 Z" fill="url(#wg2)"/>
+            <path d="M0,240 C480,180 960,280 1440,220 L1440,320 L0,320 Z" fill="url(#wg3)"/>
+        </svg>
+    </div>
+
+    <nav class="sidebar">
+        <div class="sidebar-brand">Tools</div>
+        <div class="sidebar-items">
+            <a href="/" class="sidebar-item">
+                <i class="lucide lucide-file-plus"></i>
+                <span>PDF Merger</span>
+            </a>
+            <a href="/compressor" class="sidebar-item">
+                <i class="lucide lucide-archive"></i>
+                <span>Compressor</span>
+            </a>
+            <a href="/extension-changer" class="sidebar-item">
+                <i class="lucide lucide-file-type"></i>
+                <span>Converter</span>
+            </a>
+            <a href="/pages-to-pdf" class="sidebar-item">
+                <i class="lucide lucide-file-text"></i>
+                <span>Pages → PDF</span>
+            </a>
+            <a href="/key-to-ppt" class="sidebar-item">
+                <i class="lucide lucide-presentation"></i>
+                <span>Key → PPT</span>
+            </a>
+            <a href="/watermark" class="sidebar-item">
+                <i class="lucide lucide-droplets"></i>
+                <span>Watermark</span>
+            </a>
+            <a href="/rar-to-zip" class="sidebar-item active">
+                <i class="lucide lucide-folder-archive"></i>
+                <span>RAR → ZIP</span>
+            </a>
+        </div>
+    </nav>
+
+    <div class="main-content">
+        <div class="container">
+            <div class="header">
+                <h1>RAR → ZIP</h1>
+                <p>Convert RAR archives to universally compatible ZIP files</p>
+            </div>
+
+            <div class="content">
+                <div class="upload-area" id="uploadArea">
+                    <div class="upload-icon">🗜️</div>
+                    <div class="upload-text">Drag and drop a RAR file here or click to select</div>
+                    <div style="font-size: 0.8rem; color: #9a7560; margin-bottom: 16px;">Only .rar files are accepted</div>
+                    <input type="file" id="fileInput" accept=".rar" style="display: none;">
+                    <button class="btn" onclick="document.getElementById('fileInput').click()">Select RAR</button>
+                </div>
+
+                <div id="fileInfo" style="display: none;">
+                    <div class="file-item" id="fileDisplay"></div>
+                    <div style="text-align: center; margin-top: 20px;">
+                        <button class="btn" onclick="convertRAR()">Convert to ZIP</button>
+                    </div>
+                </div>
+
+                <div id="result"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let selectedFile = null;
+        let outputFileName = null;
+
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+
+        fileInput.addEventListener('change', handleFile);
+        uploadArea.addEventListener('dragover', e => { e.preventDefault(); uploadArea.classList.add('dragover'); });
+        uploadArea.addEventListener('dragleave', e => { e.preventDefault(); uploadArea.classList.remove('dragover'); });
+        uploadArea.addEventListener('drop', e => {
+            e.preventDefault(); uploadArea.classList.remove('dragover');
+            const files = Array.from(e.dataTransfer.files).filter(f => f.name.toLowerCase().endsWith('.rar'));
+            if (files.length > 0) { selectedFile = files[0]; displayFile(); }
+        });
+
+        function handleFile(e) {
+            if (e.target.files.length > 0) { selectedFile = e.target.files[0]; displayFile(); }
+        }
+
+        function displayFile() {
+            document.getElementById('fileDisplay').innerHTML = `
+                <div class="file-icon">🗜️</div>
+                <div class="file-name">${selectedFile.name}</div>
+                <div class="file-size">${(selectedFile.size / 1024 / 1024).toFixed(2)} MB</div>`;
+            document.getElementById('fileInfo').style.display = 'block';
+            document.getElementById('result').innerHTML = '';
+        }
+
+        function convertRAR() {
+            const resultDiv = document.getElementById('result');
+            resultDiv.innerHTML = '<div class="loading"></div>Converting...';
+
+            const formData = new FormData();
+            formData.append('file', selectedFile);
+
+            fetch('/convert-rar', { method: 'POST', body: formData })
+                .then(r => r.json())
+                .then(data => {
+                    if (data.status === 'success') {
+                        outputFileName = data.filename;
+                        const defaultName = outputFileName.replace('.zip', '');
+                        resultDiv.className = 'result success';
+                        resultDiv.innerHTML = `
+                            <div style="margin-bottom: 12px;">✅ ${data.message}</div>
+                            <div style="font-size: 0.85rem; margin-bottom: 14px;">Size: <strong>${data.size} KB</strong></div>
+                            <div class="download-section">
+                                <input type="text" class="filename-input" id="filenameInput" value="${defaultName}">
+                                <span style="color: #9a7560;">.zip</span>
+                                <button class="btn" onclick="downloadZip()">Download</button>
+                            </div>`;
+                    } else {
+                        resultDiv.className = 'result error';
+                        resultDiv.innerHTML = `❌ ${data.message}`;
+                    }
+                })
+                .catch(err => {
+                    resultDiv.className = 'result error';
+                    resultDiv.innerHTML = `❌ ${err.message}`;
+                });
+        }
+
+        function downloadZip() {
+            if (!outputFileName) return;
+            const customName = document.getElementById('filenameInput').value.trim();
+            const downloadName = customName ? `${customName}.zip` : outputFileName;
+            const a = document.createElement('a');
+            a.href = `/download/${outputFileName}`;
+            a.download = downloadName;
+            document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        }
+    </script>
+</body>
+</html>

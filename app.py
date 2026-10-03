@@ -862,5 +862,62 @@ def convert_file():
             if os.path.exists(f): os.remove(f)
         return jsonify({'status': 'error', 'message': f'Conversion failed: {str(e)}'})
 
+@app.route('/rar-to-zip')
+def rar_to_zip():
+    return render_template('rar_to_zip.html')
+
+@app.route('/convert-rar', methods=['POST'])
+def convert_rar():
+    input_path = None
+    extract_dir = None
+    try:
+        if 'file' not in request.files:
+            return jsonify({'status': 'error', 'message': 'No file provided'})
+        file = request.files['file']
+        if not file or not file.filename.lower().endswith('.rar'):
+            return jsonify({'status': 'error', 'message': 'Only .rar files are accepted'})
+
+        original_name = secure_filename(file.filename)
+        uid = uuid.uuid4().hex
+        input_path = os.path.join(app.config['UPLOAD_FOLDER'], f'rar_{uid}_{original_name}')
+        file.save(input_path)
+
+        extract_dir = os.path.join(app.config['UPLOAD_FOLDER'], f'rar_ex_{uid}')
+        os.makedirs(extract_dir, exist_ok=True)
+
+        result = subprocess.run(
+            ['unar', '-o', extract_dir, '-force-overwrite', input_path],
+            capture_output=True, text=True, timeout=120
+        )
+        if result.returncode != 0:
+            return jsonify({'status': 'error', 'message': 'Extraction failed. Ensure the RAR file is not password-protected.'})
+
+        import zipfile
+        base = original_name.rsplit('.', 1)[0]
+        date_str = datetime.now().strftime('%Y%m%d_%H%M')
+        output_filename = f'{base}_{date_str}.zip'
+        output_path = os.path.join(app.config['OUTPUT_FOLDER'], output_filename)
+
+        with zipfile.ZipFile(output_path, 'w', zipfile.ZIP_DEFLATED) as zf:
+            for root, _, files in os.walk(extract_dir):
+                for fname in files:
+                    fpath = os.path.join(root, fname)
+                    zf.write(fpath, os.path.relpath(fpath, extract_dir))
+
+        os.remove(input_path)
+        shutil.rmtree(extract_dir)
+
+        size = os.path.getsize(output_path) / 1024
+        return jsonify({
+            'status': 'success',
+            'message': 'RAR converted to ZIP successfully!',
+            'filename': output_filename,
+            'size': f'{size:.1f} KB'
+        })
+    except Exception as e:
+        if input_path and os.path.exists(input_path): os.remove(input_path)
+        if extract_dir and os.path.exists(extract_dir): shutil.rmtree(extract_dir)
+        return jsonify({'status': 'error', 'message': f'Conversion failed: {str(e)}'})
+
 if __name__ == '__main__':
     app.run(debug=True, port=5001)
