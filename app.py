@@ -862,6 +862,55 @@ def convert_file():
             if os.path.exists(f): os.remove(f)
         return jsonify({'status': 'error', 'message': f'Conversion failed: {str(e)}'})
 
+@app.route('/convert-ppt-to-key', methods=['POST'])
+def convert_ppt_to_key():
+    input_path = None
+    try:
+        if 'file' not in request.files:
+            return jsonify({'status': 'error', 'message': 'No file provided'})
+        file = request.files['file']
+        ext = file.filename.rsplit('.', 1)[-1].lower() if file and '.' in file.filename else ''
+        if ext not in ('ppt', 'pptx'):
+            return jsonify({'status': 'error', 'message': 'Only .ppt and .pptx files are accepted'})
+
+        original_name = secure_filename(file.filename)
+        uid = uuid.uuid4().hex
+        input_path = os.path.join(app.config['UPLOAD_FOLDER'], f'ppt2key_{uid}_{original_name}')
+        file.save(input_path)
+
+        base = original_name.rsplit('.', 1)[0]
+        date_str = datetime.now().strftime('%Y%m%d_%H%M')
+        output_filename = f'{base}_{date_str}.key'
+        output_path = os.path.join(app.config['OUTPUT_FOLDER'], output_filename)
+
+        script = f'''
+        tell application "Keynote"
+            set theDoc to open POSIX file "{input_path}"
+            export theDoc to POSIX file "{output_path}" as Keynote 09
+            close theDoc saving no
+        end tell
+        '''
+        result = subprocess.run(['osascript', '-e', script],
+                                capture_output=True, text=True, timeout=120)
+
+        os.remove(input_path)
+
+        if result.returncode != 0 or not os.path.exists(output_path):
+            return jsonify({'status': 'error',
+                            'message': f'Conversion failed. Ensure Apple Keynote is installed.\n{result.stderr.strip()}'})
+
+        size = os.path.getsize(output_path) / 1024
+        return jsonify({
+            'status': 'success',
+            'message': 'PowerPoint converted to Keynote successfully!',
+            'filename': output_filename,
+            'size': f'{size:.1f} KB'
+        })
+    except Exception as e:
+        if input_path and os.path.exists(input_path): os.remove(input_path)
+        return jsonify({'status': 'error', 'message': f'Conversion failed: {str(e)}'})
+
+
 @app.route('/convert-pdf-to-pages', methods=['POST'])
 def convert_pdf_to_pages():
     input_path = None
