@@ -64,103 +64,140 @@
         </div>
     </nav>
 
+    <style>
+        .tab-bar { display:flex; gap:8px; margin-bottom:24px; }
+        .tab-btn {
+            flex:1; padding:10px; border-radius:8px; border:1.5px solid rgba(180,130,90,0.25);
+            background:#fdf6ee; color:#2c1a0e; font-size:0.875rem; font-weight:600;
+            cursor:pointer; transition:all 0.2s;
+        }
+        .tab-btn.active { background:linear-gradient(135deg,#c1440e,#e07b39); color:#fff; border-color:transparent; }
+    </style>
+
     <div class="main-content">
         <div class="container">
             <div class="header">
-                <h1>Pages to PDF</h1>
-                <p>Convert Apple Pages documents to PDF on macOS</p>
+                <h1>Pages ⇄ PDF</h1>
+                <p>Convert between Apple Pages and PDF on macOS</p>
             </div>
 
             <div class="content">
-                <div class="upload-area" id="uploadArea">
-                    <div class="upload-icon">📄</div>
-                    <div class="upload-text">Drag and drop a .pages file here or click to select</div>
-                    <div style="font-size:0.8rem; color:#999; margin-bottom:16px;">Only Apple Pages (.pages) files accepted</div>
-                    <input type="file" id="fileInput" accept=".pages" style="display:none;">
-                    <button class="btn" onclick="document.getElementById('fileInput').click()">Select .pages File</button>
+                <div class="tab-bar">
+                    <button class="tab-btn active" onclick="switchTab('pages2pdf', this)">Pages → PDF</button>
+                    <button class="tab-btn" onclick="switchTab('pdf2pages', this)">PDF → Pages</button>
                 </div>
 
-                <div id="fileInfo" style="display:none;">
-                    <div class="file-item" id="fileDisplay"></div>
-                    <div style="text-align:center; margin-top:20px;">
-                        <button class="btn" id="convertBtn" onclick="convertPages()">Convert to PDF</button>
+                <!-- Pages → PDF -->
+                <div id="tab-pages2pdf">
+                    <div class="upload-area" id="uploadArea1">
+                        <div class="upload-icon">📄</div>
+                        <div class="upload-text">Drag and drop a .pages file here or click to select</div>
+                        <div style="font-size:0.8rem;color:#9a7560;margin-bottom:16px;">Only .pages files accepted</div>
+                        <input type="file" id="fileInput1" accept=".pages" style="display:none;">
+                        <button class="btn" onclick="document.getElementById('fileInput1').click()">Select .pages File</button>
                     </div>
+                    <div id="fileInfo1" style="display:none;">
+                        <div class="file-item" id="fileDisplay1"></div>
+                        <div style="text-align:center;margin-top:20px;">
+                            <button class="btn" id="convertBtn1" onclick="convertPages()">Convert to PDF</button>
+                        </div>
+                    </div>
+                    <div id="result1"></div>
                 </div>
 
-                <div id="result"></div>
+                <!-- PDF → Pages -->
+                <div id="tab-pdf2pages" style="display:none;">
+                    <div class="upload-area" id="uploadArea2">
+                        <div class="upload-icon">📑</div>
+                        <div class="upload-text">Drag and drop a PDF file here or click to select</div>
+                        <div style="font-size:0.8rem;color:#9a7560;margin-bottom:16px;">Only .pdf files accepted</div>
+                        <input type="file" id="fileInput2" accept=".pdf" style="display:none;">
+                        <button class="btn" onclick="document.getElementById('fileInput2').click()">Select PDF</button>
+                    </div>
+                    <div id="fileInfo2" style="display:none;">
+                        <div class="file-item" id="fileDisplay2"></div>
+                        <div style="text-align:center;margin-top:20px;">
+                            <button class="btn" id="convertBtn2" onclick="convertPdfToPages()">Convert to Pages</button>
+                        </div>
+                    </div>
+                    <div id="result2"></div>
+                </div>
             </div>
         </div>
     </div>
 
     <script>
-        let selectedFile = null, outputFileName = null;
+        let file1 = null, file2 = null, out1 = null, out2 = null;
 
-        const uploadArea = document.getElementById('uploadArea');
-        const fileInput  = document.getElementById('fileInput');
+        function switchTab(tab, btn) {
+            document.getElementById('tab-pages2pdf').style.display = tab === 'pages2pdf' ? '' : 'none';
+            document.getElementById('tab-pdf2pages').style.display = tab === 'pdf2pages' ? '' : 'none';
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+        }
 
-        fileInput.addEventListener('change', e => { if (e.target.files[0]) { selectedFile = e.target.files[0]; displayFile(); } });
-        uploadArea.addEventListener('dragover',  e => { e.preventDefault(); uploadArea.classList.add('dragover'); });
-        uploadArea.addEventListener('dragleave', e => { e.preventDefault(); uploadArea.classList.remove('dragover'); });
-        uploadArea.addEventListener('drop', e => {
-            e.preventDefault(); uploadArea.classList.remove('dragover');
-            const f = e.dataTransfer.files[0];
-            if (f && f.name.toLowerCase().endsWith('.pages')) { selectedFile = f; displayFile(); }
-            else showError('Only .pages files are accepted.');
+        function setupDrop(areaId, inputId, ext, onFile) {
+            const area = document.getElementById(areaId);
+            document.getElementById(inputId).addEventListener('change', e => { if (e.target.files[0]) onFile(e.target.files[0]); });
+            area.addEventListener('dragover', e => { e.preventDefault(); area.classList.add('dragover'); });
+            area.addEventListener('dragleave', e => { e.preventDefault(); area.classList.remove('dragover'); });
+            area.addEventListener('drop', e => {
+                e.preventDefault(); area.classList.remove('dragover');
+                const f = e.dataTransfer.files[0];
+                if (f && f.name.toLowerCase().endsWith(ext)) onFile(f);
+            });
+        }
+
+        setupDrop('uploadArea1', 'fileInput1', '.pages', f => {
+            file1 = f;
+            document.getElementById('fileDisplay1').innerHTML = `<div class="file-icon">📄</div><div class="file-name">${f.name}</div><div class="file-size">${(f.size/1024).toFixed(1)} KB</div>`;
+            document.getElementById('fileInfo1').style.display = 'block';
+            document.getElementById('result1').innerHTML = '';
         });
 
-        function displayFile() {
-            document.getElementById('fileDisplay').innerHTML = `
-                <div class="file-icon">📄</div>
-                <div class="file-name">${selectedFile.name}</div>
-                <div class="file-size">${(selectedFile.size / 1024).toFixed(1)} KB</div>`;
-            document.getElementById('fileInfo').style.display = 'block';
-            document.getElementById('result').innerHTML = '';
-        }
+        setupDrop('uploadArea2', 'fileInput2', '.pdf', f => {
+            file2 = f;
+            document.getElementById('fileDisplay2').innerHTML = `<div class="file-icon">📑</div><div class="file-name">${f.name}</div><div class="file-size">${(f.size/1024).toFixed(1)} KB</div>`;
+            document.getElementById('fileInfo2').style.display = 'block';
+            document.getElementById('result2').innerHTML = '';
+        });
 
         function convertPages() {
-            const resultDiv = document.getElementById('result');
-            resultDiv.className = '';
-            resultDiv.innerHTML = '<div class="loading"></div>Converting via Apple Pages...';
-            document.getElementById('convertBtn').disabled = true;
-
-            const formData = new FormData();
-            formData.append('file', selectedFile);
-
-            fetch('/convert-pages', { method: 'POST', body: formData })
-                .then(r => r.json())
-                .then(data => {
-                    document.getElementById('convertBtn').disabled = false;
+            const r = document.getElementById('result1');
+            r.className = ''; r.innerHTML = '<div class="loading"></div>Converting via Apple Pages...';
+            document.getElementById('convertBtn1').disabled = true;
+            const fd = new FormData(); fd.append('file', file1);
+            fetch('/convert-pages', { method:'POST', body:fd })
+                .then(res => res.json()).then(data => {
+                    document.getElementById('convertBtn1').disabled = false;
                     if (data.status === 'success') {
-                        outputFileName = data.filename;
-                        resultDiv.className = 'result success';
-                        resultDiv.innerHTML = `
-                            <div style="margin-bottom:10px;">✅ ${data.message}</div>
-                            <div style="font-size:0.85rem;color:#555;margin-bottom:14px;">Output size: ${data.size}</div>
-                            <button class="btn" onclick="downloadFile()">Download PDF</button>`;
-                    } else {
-                        resultDiv.className = 'result error';
-                        resultDiv.innerHTML = `❌ ${data.message}`;
-                    }
-                })
-                .catch(err => {
-                    document.getElementById('convertBtn').disabled = false;
-                    resultDiv.className = 'result error';
-                    resultDiv.innerHTML = `❌ ${err.message}`;
-                });
+                        out1 = data.filename;
+                        r.className = 'result success';
+                        r.innerHTML = `<div style="margin-bottom:10px;">✅ ${data.message}</div><div style="font-size:0.85rem;color:#9a7560;margin-bottom:14px;">Size: ${data.size}</div><button class="btn" onclick="dl(out1)">Download PDF</button>`;
+                    } else { r.className = 'result error'; r.innerHTML = `❌ ${data.message}`; }
+                }).catch(err => { document.getElementById('convertBtn1').disabled = false; r.className = 'result error'; r.innerHTML = `❌ ${err.message}`; });
         }
 
-        function downloadFile() {
-            if (!outputFileName) return;
+        function convertPdfToPages() {
+            const r = document.getElementById('result2');
+            r.className = ''; r.innerHTML = '<div class="loading"></div>Converting via Apple Pages...';
+            document.getElementById('convertBtn2').disabled = true;
+            const fd = new FormData(); fd.append('file', file2);
+            fetch('/convert-pdf-to-pages', { method:'POST', body:fd })
+                .then(res => res.json()).then(data => {
+                    document.getElementById('convertBtn2').disabled = false;
+                    if (data.status === 'success') {
+                        out2 = data.filename;
+                        r.className = 'result success';
+                        r.innerHTML = `<div style="margin-bottom:10px;">✅ ${data.message}</div><div style="font-size:0.85rem;color:#9a7560;margin-bottom:14px;">Size: ${data.size}</div><button class="btn" onclick="dl(out2)">Download .pages</button>`;
+                    } else { r.className = 'result error'; r.innerHTML = `❌ ${data.message}`; }
+                }).catch(err => { document.getElementById('convertBtn2').disabled = false; r.className = 'result error'; r.innerHTML = `❌ ${err.message}`; });
+        }
+
+        function dl(fname) {
             const a = document.createElement('a');
-            a.href = `/download/${outputFileName}`;
-            a.download = outputFileName;
+            a.href = `/download/${fname}`; a.download = fname;
             document.body.appendChild(a); a.click(); document.body.removeChild(a);
-        }
-
-        function showError(msg) {
-            const r = document.getElementById('result');
-            r.className = 'result error';
-            r.innerHTML = `❌ ${msg}`;
         }
     </script>
 </body>
